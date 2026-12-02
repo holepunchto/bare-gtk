@@ -1,7 +1,7 @@
 const { test } = require('bare-tap')
 const X11 = require('bare-x11')
 const { Application, Display, Label, Window } = require('..')
-const { mount } = require('./helpers')
+const { frame, mount } = require('./helpers')
 
 test('sets the title and default size', (t) => {
   const window = new Window()
@@ -108,4 +108,15 @@ test('is on a monitor', async (t) => {
   t.equal(monitor.valid, true, 'connected')
   t.ok(monitor.geometry.width > 0 && monitor.geometry.height > 0, 'has a size')
   t.ok(monitor.scaleFactor >= 1, 'a scale factor')
+})
+
+test('a timer set from a GTK callback fires on time', async (t) => {
+  // The frame resolves from a GTK callback, outside the loop of the runtime.
+  await frame()
+
+  const start = Date.now()
+
+  await new Promise((resolve) => setTimeout(resolve, 100))
+
+  t.ok(Date.now() - start < 1000, `fired after ${Date.now() - start} ms`)
 })

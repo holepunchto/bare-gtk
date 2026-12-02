@@ -19,9 +19,12 @@ static uv_loop_t *bare__loop;
 static uv_async_t bare__shutdown;
 static bare_t *bare;
 
-static GIOChannel *bare__channel;
-static guint bare__poll;
-static guint bare__timer;
+typedef struct {
+  GSource source;
+  gpointer poll;
+} bare__source_t;
+
+static GSource *bare__source;
 
 static bool bare__exited;
 
@@ -63,48 +66,52 @@ bare__on_platform_thread(void *data) {
   assert(err == 0);
 }
 
-static void
-bare__run(void);
-
+// GLib asks a source for its timeout before every poll, so a timer is waited
+// for wherever it was set, including from GTK callbacks that run outside the
+// loop of the runtime.
 static gboolean
-bare__on_poll(GIOChannel *source, GIOCondition condition, gpointer data) {
-  bare__run();
+bare__on_prepare(GSource *source, gint *timeout) {
+  if (bare__exited) {
+    *timeout = -1;
 
-  return G_SOURCE_CONTINUE;
-}
-
-static gboolean
-bare__on_timeout(gpointer data) {
-  bare__timer = 0;
-
-  bare__run();
-
-  return G_SOURCE_REMOVE;
-}
-
-static void
-bare__run(void) {
-  int err;
-
-  if (bare__timer) {
-    g_source_remove(bare__timer);
-
-    bare__timer = 0;
+    return FALSE;
   }
+
+  uv_update_time(bare__loop);
+
+  *timeout = uv_backend_timeout(bare__loop);
+
+  return *timeout == 0;
+}
+
+static gboolean
+bare__on_check(GSource *source) {
+  if (bare__exited) return FALSE;
+
+  bare__source_t *self = (bare__source_t *) source;
+
+  if (g_source_query_unix_fd(source, self->poll) & G_IO_IN) return TRUE;
+
+  uv_update_time(bare__loop);
+
+  return uv_backend_timeout(bare__loop) == 0;
+}
+
+static gboolean
+bare__on_dispatch(GSource *source, GSourceFunc callback, gpointer data) {
+  int err;
 
   err = bare_run(bare, UV_RUN_NOWAIT);
   assert(err >= 0);
 
-  if (bare__exited) return;
-
-  int timeout = uv_backend_timeout(bare__loop);
-
-  if (timeout == 0) {
-    bare__timer = g_idle_add(bare__on_timeout, NULL);
-  } else if (timeout > 0) {
-    bare__timer = g_timeout_add(timeout, bare__on_timeout, NULL);
-  }
+  return G_SOURCE_CONTINUE;
 }
+
+static GSourceFuncs bare__source_funcs = {
+  .prepare = bare__on_prepare,
+  .check = bare__on_check,
+  .dispatch = bare__on_dispatch,
+};
 
 static void
 bare__on_exit(bare_t *bare, void *data) {
@@ -146,13 +153,13 @@ bare__on_startup(GtkApplication *app, gpointer data) {
   err = bare_load(bare, entry, NULL, NULL);
   (void) err;
 
-  bare__channel = g_io_channel_unix_new(bare__loop->backend_fd);
+  bare__source = g_source_new(&bare__source_funcs, sizeof(bare__source_t));
 
-  bare__poll = g_io_add_watch(bare__channel, G_IO_IN, bare__on_poll, NULL);
+  bare__source_t *self = (bare__source_t *) bare__source;
 
-  bare__timer = 0;
+  self->poll = g_source_add_unix_fd(bare__source, uv_backend_fd(bare__loop), G_IO_IN);
 
-  bare__run();
+  g_source_attach(bare__source, NULL);
 }
 
 int
@@ -242,11 +249,9 @@ main(int argc, char *argv[]) {
 
   g_application_run(G_APPLICATION(app), argc, argv);
 
-  g_source_remove(bare__poll);
+  g_source_destroy(bare__source);
 
-  if (bare__timer) g_source_remove(bare__timer);
-
-  g_io_channel_unref(bare__channel);
+  g_source_unref(bare__source);
 
   err = uv_async_send(&bare__shutdown);
   assert(err == 0);
