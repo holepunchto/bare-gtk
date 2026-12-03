@@ -54,7 +54,7 @@
     }
   },
   "devDependencies": {
-    "bare-native-test": "^0.1.0",
+    "bare-native-test": "^0.2.0",
     "bare-tap": "^1.1.0",
     "bare-x11": "^0.1.0",
     "bare-x11-xtest": "^0.1.0",
