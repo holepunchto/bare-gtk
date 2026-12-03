@@ -1,5 +1,4 @@
 const { test } = require('bare-tap')
-const Pointer = require('bare-pointer')
 const {
   EventControllerFocus,
   EventControllerMotion,
@@ -9,7 +8,7 @@ const {
   Label,
   constants
 } = require('..')
-const { mount, place, round } = require('./helpers')
+const { mount, place, round, Pointer } = require('./helpers')
 
 test('adds and removes a controller', (t) => {
   const label = new Label()

@@ -1,5 +1,4 @@
 const { test } = require('bare-tap')
-const Pointer = require('bare-pointer')
 const {
   Entry,
   EventControllerFocus,
@@ -11,7 +10,7 @@ const {
   TextView,
   constants
 } = require('..')
-const { frame, mount, place } = require('./helpers')
+const { frame, mount, place, Pointer } = require('./helpers')
 
 test('sets the text of a label', (t) => {
   const label = new Label()
