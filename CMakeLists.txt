@@ -8,7 +8,7 @@ find_package(PkgConfig REQUIRED)
 
 project(bare_gtk C)
 
-fetch_package("github:holepunchto/bare@1.38.0")
+fetch_package("github:holepunchto/bare@1.40.0")
 fetch_package("github:holepunchto/libpath#a68d099")
 
 pkg_check_modules(GTK REQUIRED IMPORTED_TARGET GLOBAL gtk4>=4.6)

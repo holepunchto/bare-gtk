@@ -66,9 +66,6 @@ bare__on_platform_thread(void *data) {
   assert(err == 0);
 }
 
-// GLib asks a source for its timeout before every poll, so a timer is waited
-// for wherever it was set, including from GTK callbacks that run outside the
-// loop of the runtime.
 static gboolean
 bare__on_prepare(GSource *source, gint *timeout) {
   if (bare__exited) {
