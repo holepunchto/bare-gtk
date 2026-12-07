@@ -121,8 +121,22 @@ static void
 bare__on_activate(GtkApplication *app, gpointer data) {}
 
 static void
+bare__on_window_added(GtkApplication *app, GtkWindow *window, gpointer data) {
+  g_signal_handlers_disconnect_by_func(app, bare__on_window_added, data);
+
+  g_application_release(G_APPLICATION(app));
+}
+
+static void
 bare__on_startup(GtkApplication *app, gpointer data) {
   int err;
+
+  // An application without windows quits as soon as it starts, so it is held
+  // until the first window holds it instead. Like on macOS, it then quits when
+  // its last window closes.
+  g_application_hold(G_APPLICATION(app));
+
+  g_signal_connect(app, "window-added", G_CALLBACK(bare__on_window_added), NULL);
 
   size_t len;
 
