@@ -244,7 +244,7 @@ main(int argc, char *argv[]) {
 
   g_signal_connect(app, "startup", G_CALLBACK(bare__on_startup), NULL);
 
-  g_application_run(G_APPLICATION(app), argc, argv);
+  g_application_run(G_APPLICATION(app), 1, argv);
 
   g_source_destroy(bare__source);
 
