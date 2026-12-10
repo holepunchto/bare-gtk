@@ -14,41 +14,42 @@ enum {
 
 static void
 bare_gtk_adjustment__on_value_changed(GtkAdjustment *adjustment, gpointer data) {
-  bare_gtk_state_t *state = data;
-
-  if ((bare_gtk__observed(state, adjustment) & bare_gtk_adjustment_event_value_changed) == 0) return;
-
-  bare_gtk__emit(state, adjustment, "valueChanged", 1, (const double[]) {gtk_adjustment_get_value(adjustment)});
+  bare_gtk__emit(data, adjustment, "valueChanged", 0, NULL);
 }
 
+static const bare_gtk_signal_t bare_gtk_adjustment_signals[] = {
+  {bare_gtk_adjustment_event_value_changed, "value-changed", G_CALLBACK(bare_gtk_adjustment__on_value_changed)},
+};
+
 static js_value_t *
-bare_gtk_adjustment_event_mask(js_env_t *env, js_callback_info_t *info) {
+bare_gtk_adjustment_init(js_env_t *env, js_callback_info_t *info) {
   int err;
 
-  size_t argc = 2;
-  js_value_t *argv[2];
+  size_t argc = 6;
+  js_value_t *argv[6];
 
   bare_gtk_state_t *state;
   err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
 
-  assert(argc == 2);
+  assert(argc == 6);
 
-  GtkAdjustment *adjustment;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "adjustment", (gpointer *) &adjustment);
-  if (err < 0) return NULL;
+  static const char *const names[] = {"value", "lower", "upper", "stepIncrement", "pageIncrement", "pageSize"};
 
-  uint32_t events;
-  err = bare_gtk__read_uint32(env, argv[1], "events", &events);
-  if (err < 0) return NULL;
+  double values[6];
 
-  // Connected once and left connected. The mask decides whether anything is
-  // sent.
-  if (bare_gtk__observe(state, adjustment, events)) {
-    g_signal_connect(adjustment, "value-changed", G_CALLBACK(bare_gtk_adjustment__on_value_changed), state);
+  for (size_t i = 0; i < 6; i++) {
+    err = bare_gtk__read_double(env, argv[i], names[i], &values[i]);
+    if (err < 0) return NULL;
   }
 
-  return NULL;
+  GtkAdjustment *adjustment = gtk_adjustment_new(values[0], values[1], values[2], values[3], values[4], values[5]);
+
+  js_value_t *result;
+  err = js_create_uint32(env, bare_gobject_tag(state->registry, adjustment), &result);
+  assert(err == 0);
+
+  return result;
 }
 
 static js_value_t *
@@ -65,7 +66,7 @@ bare_gtk_adjustment_value(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkAdjustment *adjustment;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "adjustment", (gpointer *) &adjustment);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "adjustment", GTK_TYPE_ADJUSTMENT, (gpointer *) &adjustment);
   if (err < 0) return NULL;
 
   if (argc == 1) {
@@ -77,8 +78,8 @@ bare_gtk_adjustment_value(js_env_t *env, js_callback_info_t *info) {
   }
 
   double value;
-  err = js_get_value_double(env, argv[1], &value);
-  assert(err == 0);
+  err = bare_gtk__read_double(env, argv[1], "value", &value);
+  if (err < 0) return NULL;
 
   gtk_adjustment_set_value(adjustment, value);
 
@@ -89,24 +90,34 @@ static js_value_t *
 bare_gtk_adjustment_upper(js_env_t *env, js_callback_info_t *info) {
   int err;
 
-  size_t argc = 1;
-  js_value_t *argv[1];
+  size_t argc = 2;
+  js_value_t *argv[2];
 
   bare_gtk_state_t *state;
   err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
 
-  assert(argc == 1);
+  assert(argc == 1 || argc == 2);
 
   GtkAdjustment *adjustment;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "adjustment", (gpointer *) &adjustment);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "adjustment", GTK_TYPE_ADJUSTMENT, (gpointer *) &adjustment);
   if (err < 0) return NULL;
 
-  js_value_t *result;
-  err = js_create_double(env, gtk_adjustment_get_upper(adjustment), &result);
-  assert(err == 0);
+  if (argc == 1) {
+    js_value_t *result;
+    err = js_create_double(env, gtk_adjustment_get_upper(adjustment), &result);
+    assert(err == 0);
 
-  return result;
+    return result;
+  }
+
+  double upper;
+  err = bare_gtk__read_double(env, argv[1], "upper", &upper);
+  if (err < 0) return NULL;
+
+  gtk_adjustment_set_upper(adjustment, upper);
+
+  return NULL;
 }
 
 #endif // BARE_GTK_ADJUSTMENT_H

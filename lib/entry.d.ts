@@ -10,8 +10,17 @@ interface GTKEntry extends GTKWidget<GTKEntry.Events> {
   /** Whether the user can change the text. */
   editable: boolean
 
-  /** The selected range, as character offsets. With nothing selected, both are at the caret. */
-  readonly selectionBounds: { start: number; end: number }
+  /** Where the caret is, as a character offset. */
+  readonly cursorPosition: number
+
+  /** Move the caret to `position`, a character offset. -1 means the end of the text. */
+  setPosition(position: number): this
+
+  /**
+   * The selected range, as character offsets, with whether it is not empty as `result`. When
+   * nothing is selected, both offsets are the caret.
+   */
+  getSelectionBounds(): { result: boolean; startPos: number; endPos: number }
 
   /** Select the characters from `start` to `end`. -1 means the end of the text. */
   selectRegion(start: number, end: number): this
@@ -25,62 +34,39 @@ interface GTKEntry extends GTKWidget<GTKEntry.Events> {
   /** Whether the text is shown. Set it to `false` for a password. */
   visibility: boolean
 
-  /** What the text is for, as an `INPUT_PURPOSE` constant. */
+  /** What the text is for, as an `InputPurpose` value. */
   inputPurpose: number
 
-  /** Hints for input methods, as `INPUT_HINTS` flags combined with `|`. */
+  /** Hints for input methods, as `InputHints` values combined with `|`. */
   inputHints: number
 
   /** Where the text sits when it is shorter than the entry, from 0 (start) to 1 (end). */
-  alignment: number
+  xalign: number
 }
 
 declare class GTKEntry {
   constructor()
-
-  static readonly INPUT_PURPOSE: {
-    readonly FREE_FORM: 0
-    readonly ALPHA: 1
-    readonly DIGITS: 2
-    readonly NUMBER: 3
-    readonly PHONE: 4
-    readonly URL: 5
-    readonly EMAIL: 6
-    readonly NAME: 7
-    readonly PASSWORD: 8
-    readonly PIN: 9
-    readonly TERMINAL: 10
-  }
-
-  static readonly INPUT_HINTS: {
-    readonly NONE: number
-    readonly SPELLCHECK: number
-    readonly NO_SPELLCHECK: number
-    readonly WORD_COMPLETION: number
-    readonly LOWERCASE: number
-    readonly UPPERCASE_CHARS: number
-    readonly UPPERCASE_WORDS: number
-    readonly UPPERCASE_SENTENCES: number
-    readonly INHIBIT_OSK: number
-  }
 }
 
 declare namespace GTKEntry {
-  export interface Events {
+  export interface Events extends GTKWidget.Events {
     /** The text changed. */
     changed: []
 
+    /** The caret moved. */
+    'notify::cursorPosition': []
+
+    /**
+     * `text` is about to be inserted at `position`, a character offset. `length` is its length in
+     * bytes.
+     */
+    insertText: [text: string, length: number, position: number]
+
+    /** The characters from `start` to `end` are about to be deleted. -1 means the end of the text. */
+    deleteText: [start: number, end: number]
+
     /** The user pressed Enter. */
     activate: []
-
-    /** The caret moved. */
-    cursorPosition: []
-
-    /** Text is about to be inserted at `start`. `end` is the same as `start`. */
-    insertText: [text: string, start: number, end: number]
-
-    /** The text from `start` to `end` is about to be deleted. `text` is empty. */
-    deleteText: [text: string, start: number, end: number]
   }
 }
 

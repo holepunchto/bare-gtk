@@ -39,7 +39,7 @@ bare_gtk_spinner_spinning(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkSpinner *handle;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "spinner", (gpointer *) &handle);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "spinner", GTK_TYPE_SPINNER, (gpointer *) &handle);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;

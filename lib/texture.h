@@ -63,7 +63,7 @@ bare_gtk_texture_width(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkTexture *texture;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "texture", (gpointer *) &texture);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "texture", GDK_TYPE_TEXTURE, (gpointer *) &texture);
   if (err < 0) return NULL;
 
   js_value_t *result;
@@ -87,7 +87,7 @@ bare_gtk_texture_height(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkTexture *texture;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "texture", (gpointer *) &texture);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "texture", GDK_TYPE_TEXTURE, (gpointer *) &texture);
   if (err < 0) return NULL;
 
   js_value_t *result;

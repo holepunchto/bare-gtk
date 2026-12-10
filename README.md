@@ -9,23 +9,26 @@ npm i bare-gtk
 ## Usage
 
 ```js
-const { Window, Label, GestureClick } = require('bare-gtk')
+const { Application, Window, Label, GestureClick } = require('bare-gtk')
 
 const window = new Window()
 
 window.title = 'Hello'
-window.defaultSize = [400, 300]
+window.defaultWidth = 400
+window.defaultHeight = 300
 
-const label = new Label()
+Application.getDefault().addWindow(window)
 
-label.text = 'Click me'
+const label = new Label('Click me')
 
-const click = label.addController(new GestureClick())
+const click = new GestureClick()
+
+label.addController(click)
 
 let clicks = 0
 
 click.on('pressed', () => {
-  label.text = `Clicked ${++clicks} times`
+  label.label = `Clicked ${++clicks} times`
 })
 
 window.child = label

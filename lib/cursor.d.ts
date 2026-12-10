@@ -21,15 +21,18 @@ declare class GDKCursor {
    * Create the cursor called `name`, such as `'pointer'`. `fallback` is shown where that cursor
    * does not exist.
    */
-  static newFromName(name: string, fallback?: GDKCursor | null): GDKCursor | null
+  static newFromName(name: string, fallback: GDKCursor | null): GDKCursor | null
 
-  /** Create a cursor from a texture, with its hotspot at `hotspotX`, `hotspotY`. */
+  /**
+   * Create a cursor from a texture, with its hotspot at `hotspotX`, `hotspotY`.
+   * @throws A `RangeError` when the hotspot is outside the texture.
+   */
   static newFromTexture(
     texture: GDKTexture,
     hotspotX: number,
     hotspotY: number,
-    fallback?: GDKCursor | null
-  ): GDKCursor | null
+    fallback: GDKCursor | null
+  ): GDKCursor
 }
 
 export = GDKCursor

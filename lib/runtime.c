@@ -238,7 +238,7 @@ main(int argc, char *argv[]) {
   err = bare_on_exit(bare, bare__on_exit, NULL);
   assert(err == 0);
 
-  GtkApplication *app = bare_gtk_app = gtk_application_new(__bare_identifier, 0);
+  GtkApplication *app = bare_gtk_app = gtk_application_new(__bare_identifier, G_APPLICATION_NON_UNIQUE);
 
   g_signal_connect(app, "activate", G_CALLBACK(bare__on_activate), NULL);
 
@@ -246,9 +246,11 @@ main(int argc, char *argv[]) {
 
   g_application_run(G_APPLICATION(app), 1, argv);
 
-  g_source_destroy(bare__source);
+  if (bare__source != NULL) {
+    g_source_destroy(bare__source);
 
-  g_source_unref(bare__source);
+    g_source_unref(bare__source);
+  }
 
   err = uv_async_send(&bare__shutdown);
   assert(err == 0);

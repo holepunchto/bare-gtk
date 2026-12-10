@@ -1,13 +1,13 @@
 import GObject = require('./object')
 
 /** An input device, as a `GdkDevice`. */
-interface GTKDevice extends GObject {
-  /** What kind of device it is, as an `INPUT_SOURCE_*` constant. */
+interface GDKDevice extends GObject {
+  /** What kind of device it is, as an `InputSource` value. */
   readonly source: number
 }
 
-declare class GTKDevice {
+declare class GDKDevice {
   protected constructor()
 }
 
-export = GTKDevice
+export = GDKDevice

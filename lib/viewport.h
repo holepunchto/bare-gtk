@@ -12,11 +12,24 @@ static js_value_t *
 bare_gtk_viewport_init(js_env_t *env, js_callback_info_t *info) {
   int err;
 
+  size_t argc = 2;
+  js_value_t *argv[2];
+
   bare_gtk_state_t *state;
-  err = js_get_callback_info(env, info, NULL, NULL, NULL, (void **) &state);
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
 
-  GtkWidget *viewport = gtk_viewport_new(NULL, NULL);
+  assert(argc == 2);
+
+  GtkAdjustment *hadjustment;
+  err = bare_gtk__read_type_or_null(env, state->registry, argv[0], "hadjustment", GTK_TYPE_ADJUSTMENT, (gpointer *) &hadjustment);
+  if (err < 0) return NULL;
+
+  GtkAdjustment *vadjustment;
+  err = bare_gtk__read_type_or_null(env, state->registry, argv[1], "vadjustment", GTK_TYPE_ADJUSTMENT, (gpointer *) &vadjustment);
+  if (err < 0) return NULL;
+
+  GtkWidget *viewport = gtk_viewport_new(hadjustment, vadjustment);
 
   js_value_t *result;
   err = js_create_uint32(env, bare_gobject_tag(state->registry, viewport), &result);
@@ -39,7 +52,7 @@ bare_gtk_viewport_child(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkViewport *viewport;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "viewport", (gpointer *) &viewport);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "viewport", GTK_TYPE_VIEWPORT, (gpointer *) &viewport);
   if (err < 0) return NULL;
 
   if (argc == 1) {
@@ -69,7 +82,7 @@ bare_gtk_viewport_child(js_env_t *env, js_callback_info_t *info) {
   }
 
   GtkWidget *child;
-  err = bare_gobject_read_tag(env, state->registry, argv[1], "child", (gpointer *) &child);
+  err = bare_gobject_read_type(env, state->registry, argv[1], "child", GTK_TYPE_WIDGET, (gpointer *) &child);
   if (err < 0) return NULL;
 
   gtk_viewport_set_child(viewport, child);
@@ -94,7 +107,7 @@ bare_gtk_viewport_hscroll_policy(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkViewport *viewport;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "viewport", (gpointer *) &viewport);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "viewport", GTK_TYPE_VIEWPORT, (gpointer *) &viewport);
   if (err < 0) return NULL;
 
   if (argc == 1) {
@@ -128,7 +141,7 @@ bare_gtk_viewport_vscroll_policy(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkViewport *viewport;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "viewport", (gpointer *) &viewport);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "viewport", GTK_TYPE_VIEWPORT, (gpointer *) &viewport);
   if (err < 0) return NULL;
 
   if (argc == 1) {

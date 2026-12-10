@@ -40,7 +40,7 @@ bare_gtk_picture_paintable(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkPicture *picture;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "picture", (gpointer *) &picture);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "picture", GTK_TYPE_PICTURE, (gpointer *) &picture);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;
@@ -49,7 +49,7 @@ bare_gtk_picture_paintable(js_env_t *env, js_callback_info_t *info) {
     result = bare_gtk__create_tag(env, state, gtk_picture_get_paintable(picture));
   } else {
     GdkPaintable *paintable;
-    err = bare_gtk__read_tag_or_null(env, state->registry, argv[1], "paintable", (gpointer *) &paintable);
+    err = bare_gtk__read_type_or_null(env, state->registry, argv[1], "paintable", GDK_TYPE_PAINTABLE, (gpointer *) &paintable);
     if (err < 0) return NULL;
 
     gtk_picture_set_paintable(picture, paintable);
@@ -72,7 +72,7 @@ bare_gtk_picture_keep_aspect_ratio(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkPicture *picture;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "picture", (gpointer *) &picture);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "picture", GTK_TYPE_PICTURE, (gpointer *) &picture);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;
@@ -105,7 +105,7 @@ bare_gtk_picture_can_shrink(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkPicture *picture;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "picture", (gpointer *) &picture);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "picture", GTK_TYPE_PICTURE, (gpointer *) &picture);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;

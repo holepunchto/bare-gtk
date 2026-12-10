@@ -4,27 +4,37 @@ import GObject = require('./object')
 interface GTKTextBuffer extends GObject<GTKTextBuffer.Events> {
   text: string
 
-  /** The selected range. With nothing selected, both are at the caret. */
-  readonly selectionBounds: { start: number; end: number }
+  /** Where the caret is. */
+  readonly cursorPosition: number
 
-  /** Select the characters from `start` to `end`. */
-  selectRange(start: number, end: number): this
+  /**
+   * The selected range, with whether it is not empty as `result`. When nothing is selected, both
+   * offsets are the caret.
+   */
+  getSelectionBounds(): { result: boolean; start: number; end: number }
+
+  /** Select the characters between `ins`, where the caret goes, and `bound`. */
+  selectRange(ins: number, bound: number): this
 }
 
 declare class GTKTextBuffer {
-  protected constructor()
+  /** Create an empty buffer. `table` holds the tags of its text, and must be `null` for a new one. */
+  constructor(table: null)
 }
 
 declare namespace GTKTextBuffer {
   export interface Events {
+    /** The text changed. */
     changed: []
-    cursorPosition: []
 
-    /** Text is about to be inserted at `start`. `end` is the same as `start`. */
-    insertText: [text: string, start: number, end: number]
+    /** The caret moved. */
+    'notify::cursorPosition': []
 
-    /** The text from `start` to `end` is about to be deleted. `text` is empty. */
-    deleteRange: [text: string, start: number, end: number]
+    /** `text` is about to be inserted at `location`. `len` is its length in bytes. */
+    insertText: [location: number, text: string, len: number]
+
+    /** The text from `start` to `end` is about to be deleted. */
+    deleteRange: [start: number, end: number]
   }
 }
 

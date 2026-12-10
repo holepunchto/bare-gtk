@@ -22,7 +22,7 @@ bare_gtk_monitor_geometry(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkMonitor *monitor;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "monitor", (gpointer *) &monitor);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "monitor", GDK_TYPE_MONITOR, (gpointer *) &monitor);
   if (err < 0) return NULL;
 
   GdkRectangle geometry;
@@ -62,7 +62,7 @@ bare_gtk_monitor_geometry(js_env_t *env, js_callback_info_t *info) {
     assert(argc == 1); \
 \
     GdkMonitor *monitor; \
-    err = bare_gobject_read_tag(env, state->registry, argv[0], "monitor", (gpointer *) &monitor); \
+    err = bare_gobject_read_type(env, state->registry, argv[0], "monitor", GDK_TYPE_MONITOR, (gpointer *) &monitor); \
     if (err < 0) return NULL; \
 \
     js_value_t *result; \
@@ -93,7 +93,7 @@ V(bare_gtk_monitor_refresh_rate, gdk_monitor_get_refresh_rate)
     assert(argc == 1); \
 \
     GdkMonitor *monitor; \
-    err = bare_gobject_read_tag(env, state->registry, argv[0], "monitor", (gpointer *) &monitor); \
+    err = bare_gobject_read_type(env, state->registry, argv[0], "monitor", GDK_TYPE_MONITOR, (gpointer *) &monitor); \
     if (err < 0) return NULL; \
 \
     const char *value = fn(monitor); \
@@ -130,7 +130,7 @@ bare_gtk_monitor_valid(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkMonitor *monitor;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "monitor", (gpointer *) &monitor);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "monitor", GDK_TYPE_MONITOR, (gpointer *) &monitor);
   if (err < 0) return NULL;
 
   js_value_t *result;

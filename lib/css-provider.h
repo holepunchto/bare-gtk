@@ -22,6 +22,8 @@ bare_gtk_css_provider_init(js_env_t *env, js_callback_info_t *info) {
   err = js_create_uint32(env, bare_gobject_tag(state->registry, provider), &result);
   assert(err == 0);
 
+  g_object_unref(provider);
+
   return result;
 }
 
@@ -39,7 +41,7 @@ bare_gtk_css_provider_load_from_data(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 2);
 
   GtkCssProvider *provider;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "cssProvider", (gpointer *) &provider);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "cssProvider", GTK_TYPE_CSS_PROVIDER, (gpointer *) &provider);
   if (err < 0) return NULL;
 
   char *data;

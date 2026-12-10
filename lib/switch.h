@@ -9,19 +9,16 @@
 #include "bridging.h"
 
 enum {
-  bare_gtk_switch_event_active = 1 << 0,
+  bare_gtk_switch_event_notify_active = 1 << 8,
 };
-
-// `GtkSwitch` cannot be subclassed, so the handler is kept in the data table of
-// the object and the signal carries the state.
-#define BARE_GTK_SWITCH_ACTIVE "bare.switch.active"
 
 // This fires whoever changed the property, including the program itself. A
 // controlled switch has to tell those apart in the layers above.
-static void
-bare_gtk_switch__on_active(GObject *object, GParamSpec *spec, gpointer data) {
-  bare_gtk__emit(data, object, "active", 0, NULL);
-}
+BARE_GTK_NOTIFY(bare_gtk_switch__on_notify_active, "notify::active")
+
+static const bare_gtk_signal_t bare_gtk_switch_signals[] = {
+  {bare_gtk_switch_event_notify_active, "notify::active", G_CALLBACK(bare_gtk_switch__on_notify_active)},
+};
 
 static js_value_t *
 bare_gtk_switch_init(js_env_t *env, js_callback_info_t *info) {
@@ -41,44 +38,6 @@ bare_gtk_switch_init(js_env_t *env, js_callback_info_t *info) {
 }
 
 static js_value_t *
-bare_gtk_switch_event_mask(js_env_t *env, js_callback_info_t *info) {
-  int err;
-
-  size_t argc = 2;
-  js_value_t *argv[2];
-
-  bare_gtk_state_t *state;
-  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
-  assert(err == 0);
-
-  assert(argc == 2);
-
-  GtkSwitch *handle;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "switch", (gpointer *) &handle);
-  if (err < 0) return NULL;
-
-  uint32_t events;
-  err = bare_gtk__read_uint32(env, argv[1], "events", &events);
-  if (err < 0) return NULL;
-
-  gulong id = (gulong) (uintptr_t) g_object_get_data(G_OBJECT(handle), BARE_GTK_SWITCH_ACTIVE);
-
-  if ((events & bare_gtk_switch_event_active) != 0) {
-    if (id == 0) {
-      id = g_signal_connect(handle, "notify::active", G_CALLBACK(bare_gtk_switch__on_active), state);
-
-      g_object_set_data(G_OBJECT(handle), BARE_GTK_SWITCH_ACTIVE, (gpointer) (uintptr_t) id);
-    }
-  } else if (id != 0) {
-    g_signal_handler_disconnect(handle, id);
-
-    g_object_set_data(G_OBJECT(handle), BARE_GTK_SWITCH_ACTIVE, NULL);
-  }
-
-  return NULL;
-}
-
-static js_value_t *
 bare_gtk_switch_active(js_env_t *env, js_callback_info_t *info) {
   int err;
 
@@ -92,7 +51,7 @@ bare_gtk_switch_active(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkSwitch *handle;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "switch", (gpointer *) &handle);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "switch", GTK_TYPE_SWITCH, (gpointer *) &handle);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;

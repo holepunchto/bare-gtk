@@ -1,26 +1,28 @@
 import GTKDialog = require('./dialog')
 import GTKWindow = require('./window')
 
-/** A dialog that shows a message, as a `GtkMessageDialog`. Add its buttons with `addButton()`. */
+/** A dialog that shows a message, as a `GtkMessageDialog`. */
 interface GTKMessageDialog extends GTKDialog {
+  /** The main message. */
+  text: string | null
+
   /** Text shown below the main message. */
-  set secondaryText(text: string)
+  secondaryText: string | null
 }
 
 declare class GTKMessageDialog {
   /**
-   * Create a message dialog. `messageType` is a `MESSAGE_TYPE` constant and defaults to
-   * `MESSAGE_TYPE.OTHER`.
+   * Create a message dialog. `flags` are `DialogFlags` values combined with `|`, `type` is a
+   * `MessageType` value and `buttons` is a `ButtonsType` value. `message` is shown as it is, never
+   * as a format.
    */
-  constructor(opts?: { parent?: GTKWindow | null; messageType?: number; text?: string })
-
-  static readonly MESSAGE_TYPE: {
-    readonly INFO: number
-    readonly WARNING: number
-    readonly QUESTION: number
-    readonly ERROR: number
-    readonly OTHER: number
-  }
+  constructor(
+    parent: GTKWindow | null,
+    flags: number,
+    type: number,
+    buttons: number,
+    message: string | null
+  )
 }
 
 export = GTKMessageDialog

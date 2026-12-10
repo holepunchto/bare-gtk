@@ -5,14 +5,25 @@ import GTKAdjustment = require('./adjustment')
 interface GTKScrolledWindow extends GTKWidget {
   child: GTKWidget | null
 
-  /** What horizontal scrolling moves. Read and set its `value` to scroll. */
-  readonly hadjustment: GTKAdjustment
+  /**
+   * What horizontal scrolling moves. Read and set its `value` to scroll. Set it to `null` for a new
+   * one.
+   */
+  get hadjustment(): GTKAdjustment
+  set hadjustment(adjustment: GTKAdjustment | null)
 
-  /** What vertical scrolling moves. Read and set its `value` to scroll. */
-  readonly vadjustment: GTKAdjustment
+  /**
+   * What vertical scrolling moves. Read and set its `value` to scroll. Set it to `null` for a new
+   * one.
+   */
+  get vadjustment(): GTKAdjustment
+  set vadjustment(adjustment: GTKAdjustment | null)
 
-  /** When each scroll bar is shown, as `POLICY_*` constants. */
-  setPolicy(horizontal: number, vertical: number): this
+  /** When the horizontal scroll bar is shown, as a `PolicyType` value. */
+  hscrollbarPolicy: number
+
+  /** When the vertical scroll bar is shown, as a `PolicyType` value. */
+  vscrollbarPolicy: number
 }
 
 declare class GTKScrolledWindow {
