@@ -172,6 +172,52 @@ bare_gtk_window_close(js_env_t *env, js_callback_info_t *info) {
 }
 
 static js_value_t *
+bare_gtk_window_present(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_gtk_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  GtkWindow *window;
+  err = bare_gobject_read_type(env, state->registry, argv[0], "window", GTK_TYPE_WINDOW, (gpointer *) &window);
+  if (err < 0) return NULL;
+
+  gtk_window_present(window);
+
+  return NULL;
+}
+
+static js_value_t *
+bare_gtk_window_is_active(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_gtk_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  GtkWindow *window;
+  err = bare_gobject_read_type(env, state->registry, argv[0], "window", GTK_TYPE_WINDOW, (gpointer *) &window);
+  if (err < 0) return NULL;
+
+  js_value_t *result;
+  err = js_get_boolean(env, gtk_window_is_active(window), &result);
+  assert(err == 0);
+
+  return result;
+}
+
+static js_value_t *
 bare_gtk_window_title(js_env_t *env, js_callback_info_t *info) {
   int err;
 

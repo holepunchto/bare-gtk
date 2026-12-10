@@ -161,27 +161,23 @@ test('reports a drag with the pointer', async (t) => {
   )
 })
 
-test('cancels a gesture whose sequence another claims', async (t) => {
-  const inner = new GestureDrag()
-  const outer = new GestureDrag()
-  const { box, pointer } = await setup(t, inner)
-
-  box.parent.addController(outer)
+test('cancels a gesture that is reset', async (t) => {
+  const drag = new GestureDrag()
+  const { box, pointer } = await setup(t, drag)
 
   const events = []
 
-  inner.on('dragBegin', () => events.push('inner begin'))
-  inner.on('cancel', (sequence) => events.push(['inner cancel', sequence]))
-  outer.on('dragBegin', () => {
-    events.push('outer begin')
-
-    outer.setState(EventSequenceState.CLAIMED)
-  })
+  drag.on('dragBegin', () => events.push('begin'))
+  drag.on('cancel', (sequence) => events.push(['cancel', sequence]))
 
   await pointer.down(box, 10, 10)
+
+  drag.reset()
+
   await pointer.up()
 
-  t.deepStrictEqual(events.slice(0, 3), ['inner begin', 'outer begin', ['inner cancel', null]])
+  // A mouse has no sequence of its own, so it is reported as `null`.
+  t.deepStrictEqual(events.slice(0, 2), ['begin', ['cancel', null]])
 })
 
 test('reports motion with the pointer', async (t) => {

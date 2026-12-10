@@ -8,6 +8,9 @@ interface GTKEventController<M extends Record<keyof M, unknown[]> = {}> extends 
 
   /** The device of the event being handled, or `null` outside an event. */
   getCurrentEventDevice(): GDKDevice | null
+
+  /** Forget the input in progress. A gesture reports `cancel` for each sequence it was tracking. */
+  reset(): this
 }
 
 declare class GTKEventController<M extends Record<keyof M, unknown[]> = {}> {

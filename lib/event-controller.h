@@ -74,4 +74,26 @@ bare_gtk_event_controller_get_current_event_device(js_env_t *env, js_callback_in
   return result;
 }
 
+static js_value_t *
+bare_gtk_event_controller_reset(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_gtk_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  GtkEventController *controller;
+  err = bare_gobject_read_type(env, state->registry, argv[0], "controller", GTK_TYPE_EVENT_CONTROLLER, (gpointer *) &controller);
+  if (err < 0) return NULL;
+
+  gtk_event_controller_reset(controller);
+
+  return NULL;
+}
+
 #endif // BARE_GTK_EVENT_CONTROLLER_H

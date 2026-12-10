@@ -104,6 +104,7 @@ bare_gtk_exports(js_env_t *env, js_value_t *exports) {
 
   V("eventControllerPropagationPhase", bare_gtk_event_controller_propagation_phase)
   V("eventControllerGetCurrentEventDevice", bare_gtk_event_controller_get_current_event_device)
+  V("eventControllerReset", bare_gtk_event_controller_reset)
   V("eventControllerFocusInit", bare_gtk_event_controller_focus_init)
   V("eventControllerMotionInit", bare_gtk_event_controller_motion_init)
 
@@ -313,6 +314,8 @@ bare_gtk_exports(js_env_t *env, js_value_t *exports) {
   V("windowRetain", bare_gtk_window_retain)
   V("windowClose", bare_gtk_window_close)
   V("windowDestroy", bare_gtk_window_destroy)
+  V("windowPresent", bare_gtk_window_present)
+  V("windowIsActive", bare_gtk_window_is_active)
   V("windowTitle", bare_gtk_window_title)
   V("windowDefaultWidth", bare_gtk_window_default_width)
   V("windowDefaultHeight", bare_gtk_window_default_height)

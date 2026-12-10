@@ -31,6 +31,12 @@ interface GTKWindow<M extends Record<keyof M, unknown[]> = GTKWidget.Events> ext
   /** Destroy the window. */
   destroy(): this
 
+  /** Show the window and ask for it to be raised and given the keyboard focus. */
+  present(): this
+
+  /** Whether the window has the keyboard focus of the windowing system. */
+  readonly isActive: boolean
+
   title: string | null
 
   /** The width the window opens at. */

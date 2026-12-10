@@ -14,7 +14,7 @@ const {
   Widget,
   Window
 } = require('..')
-const { collect, mount } = require('./helpers')
+const { collect, frame, mount } = require('./helpers')
 
 test('builds a hierarchy', (t) => {
   const parent = new Fixed()
@@ -322,7 +322,15 @@ test('sets the cursor', (t) => {
 test('emits when it gains the keyboard focus', async (t) => {
   const view = new TextView()
 
-  await mount(t, view)
+  const window = await mount(t, view)
+
+  // A widget only has the focus while its window is active, which without a
+  // window manager it is only once it has asked for the focus itself.
+  window.present()
+
+  for (let i = 0; i < 100 && !window.isActive; i++) await frame()
+
+  t.ok(window.isActive, 'active')
 
   let changes = 0
 
