@@ -42,7 +42,7 @@
   },
   "homepage": "https://github.com/holepunchto/bare-gtk#readme",
   "dependencies": {
-    "bare-events": "^2.8.2",
+    "bare-events": "^2.10.3",
     "bare-gobject-registry": "^0.2.0",
     "require-asset": "^1.1.0"
   },
