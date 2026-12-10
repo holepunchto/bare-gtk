@@ -10,47 +10,31 @@
 #include "event-controller.h"
 
 enum {
-  bare_gtk_gesture_drag_event_drag_begin = 1 << 0,
-  bare_gtk_gesture_drag_event_drag_update = 1 << 1,
-  bare_gtk_gesture_drag_event_drag_end = 1 << 2,
-  bare_gtk_gesture_drag_event_cancel = 1 << 3,
+  bare_gtk_gesture_drag_event_drag_begin = 1 << 8,
+  bare_gtk_gesture_drag_event_drag_update = 1 << 9,
+  bare_gtk_gesture_drag_event_drag_end = 1 << 10,
 };
 
 static void
 bare_gtk_gesture_drag__on_drag_begin(GtkGestureDrag *gesture, double start_x, double start_y, gpointer data) {
-  bare_gtk_state_t *state = data;
-
-  if ((bare_gtk__observed(state, gesture) & bare_gtk_gesture_drag_event_drag_begin) == 0) return;
-
-  bare_gtk__emit(state, gesture, "dragBegin", 2, (const double[]) {start_x, start_y});
+  bare_gtk__emit(data, gesture, "dragBegin", 2, (const double[]) {start_x, start_y});
 }
 
 static void
 bare_gtk_gesture_drag__on_drag_update(GtkGestureDrag *gesture, double offset_x, double offset_y, gpointer data) {
-  bare_gtk_state_t *state = data;
-
-  if ((bare_gtk__observed(state, gesture) & bare_gtk_gesture_drag_event_drag_update) == 0) return;
-
-  bare_gtk__emit(state, gesture, "dragUpdate", 2, (const double[]) {offset_x, offset_y});
+  bare_gtk__emit(data, gesture, "dragUpdate", 2, (const double[]) {offset_x, offset_y});
 }
 
 static void
 bare_gtk_gesture_drag__on_drag_end(GtkGestureDrag *gesture, double offset_x, double offset_y, gpointer data) {
-  bare_gtk_state_t *state = data;
-
-  if ((bare_gtk__observed(state, gesture) & bare_gtk_gesture_drag_event_drag_end) == 0) return;
-
-  bare_gtk__emit(state, gesture, "dragEnd", 2, (const double[]) {offset_x, offset_y});
+  bare_gtk__emit(data, gesture, "dragEnd", 2, (const double[]) {offset_x, offset_y});
 }
 
-static void
-bare_gtk_gesture_drag__on_cancel(GtkGesture *gesture, GdkEventSequence *sequence, gpointer data) {
-  bare_gtk_state_t *state = data;
-
-  if ((bare_gtk__observed(state, gesture) & bare_gtk_gesture_drag_event_cancel) == 0) return;
-
-  bare_gtk__emit(state, gesture, "cancel", 0, NULL);
-}
+static const bare_gtk_signal_t bare_gtk_gesture_drag_signals[] = {
+  {bare_gtk_gesture_drag_event_drag_begin, "drag-begin", G_CALLBACK(bare_gtk_gesture_drag__on_drag_begin)},
+  {bare_gtk_gesture_drag_event_drag_update, "drag-update", G_CALLBACK(bare_gtk_gesture_drag__on_drag_update)},
+  {bare_gtk_gesture_drag_event_drag_end, "drag-end", G_CALLBACK(bare_gtk_gesture_drag__on_drag_end)},
+};
 
 static js_value_t *
 bare_gtk_gesture_drag_init(js_env_t *env, js_callback_info_t *info) {
@@ -62,46 +46,17 @@ bare_gtk_gesture_drag_init(js_env_t *env, js_callback_info_t *info) {
 
   GtkGesture *gesture = gtk_gesture_drag_new();
 
-  g_signal_connect(gesture, "drag-begin", G_CALLBACK(bare_gtk_gesture_drag__on_drag_begin), state);
-  g_signal_connect(gesture, "drag-update", G_CALLBACK(bare_gtk_gesture_drag__on_drag_update), state);
-  g_signal_connect(gesture, "drag-end", G_CALLBACK(bare_gtk_gesture_drag__on_drag_end), state);
-  g_signal_connect(gesture, "cancel", G_CALLBACK(bare_gtk_gesture_drag__on_cancel), state);
-
   js_value_t *result;
   err = js_create_uint32(env, bare_gobject_tag(state->registry, gesture), &result);
   assert(err == 0);
 
-  return result;
-}
-
-static js_value_t *
-bare_gtk_gesture_drag__point(js_env_t *env, double x, double y) {
-  int err;
-
-  js_value_t *result;
-  err = js_create_array_with_length(env, 2, &result);
-  assert(err == 0);
-
-#define V(i, d) \
-  { \
-    js_value_t *val; \
-    err = js_create_double(env, d, &val); \
-    assert(err == 0); \
-    err = js_set_element(env, result, i, val); \
-    assert(err == 0); \
-  }
-
-  V(0, x)
-  V(1, y)
-#undef V
+  g_object_unref(gesture);
 
   return result;
 }
 
-// Both points are `null` while no drag is under way, so the caller can tell
-// that apart from a drag at the origin.
 static js_value_t *
-bare_gtk_gesture_drag_start_point(js_env_t *env, js_callback_info_t *info) {
+bare_gtk_gesture_drag_get_start_point(js_env_t *env, js_callback_info_t *info) {
   int err;
 
   size_t argc = 1;
@@ -114,7 +69,7 @@ bare_gtk_gesture_drag_start_point(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GtkGestureDrag *gesture;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "gesture", (gpointer *) &gesture);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "gesture", GTK_TYPE_GESTURE_DRAG, (gpointer *) &gesture);
   if (err < 0) return NULL;
 
   double x, y;
@@ -128,11 +83,11 @@ bare_gtk_gesture_drag_start_point(js_env_t *env, js_callback_info_t *info) {
     return result;
   }
 
-  return bare_gtk_gesture_drag__point(env, x, y);
+  return bare_gtk__create_numbers(env, 2, (const char *[]) {"x", "y"}, (const double[]) {x, y});
 }
 
 static js_value_t *
-bare_gtk_gesture_drag_offset(js_env_t *env, js_callback_info_t *info) {
+bare_gtk_gesture_drag_get_offset(js_env_t *env, js_callback_info_t *info) {
   int err;
 
   size_t argc = 1;
@@ -145,7 +100,7 @@ bare_gtk_gesture_drag_offset(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GtkGestureDrag *gesture;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "gesture", (gpointer *) &gesture);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "gesture", GTK_TYPE_GESTURE_DRAG, (gpointer *) &gesture);
   if (err < 0) return NULL;
 
   double x, y;
@@ -159,7 +114,7 @@ bare_gtk_gesture_drag_offset(js_env_t *env, js_callback_info_t *info) {
     return result;
   }
 
-  return bare_gtk_gesture_drag__point(env, x, y);
+  return bare_gtk__create_numbers(env, 2, (const char *[]) {"x", "y"}, (const double[]) {x, y});
 }
 
 #endif // BARE_GTK_GESTURE_DRAG_H

@@ -9,64 +9,19 @@
 
 #include "bridging.h"
 
-extern GtkApplication *bare_gtk_app __attribute__((weak));
-
+// A subclass starts its own events at bit 16.
 enum {
-  bare_gtk_window_event_close_request = 1 << 0,
-  bare_gtk_window_event_scale_factor = 1 << 1,
-  bare_gtk_window_event_hide = 1 << 2,
+  bare_gtk_window_event_close_request = 1 << 8,
 };
-
-typedef struct {
-  GtkWindow handle;
-
-  bare_gtk_state_t *state;
-
-  uint32_t events;
-  gulong on_close_request;
-  gulong on_scale_factor;
-  gulong on_hide;
-} BareWindow;
-
-typedef struct {
-  GtkWindowClass parent;
-} BareWindowClass;
-
-G_DEFINE_TYPE(BareWindow, bare_window, GTK_TYPE_WINDOW)
-
-static void
-bare_window_init(BareWindow *self) {}
-
-static void
-bare_window_class_init(BareWindowClass *class) {}
-
-BareWindow *
-bare_window_new(void) {
-  return g_object_new(bare_window_get_type(), NULL);
-}
 
 static gboolean
 bare_gtk_window__on_close_request(GtkWindow *window, gpointer data) {
-  BareWindow *self = (BareWindow *) window;
-
-  bare_gtk__emit(self->state, window, "closeRequest", 0, NULL);
-
-  return GDK_EVENT_PROPAGATE;
+  return bare_gtk__answer_boolean(data, window, "_closerequest", FALSE);
 }
 
-static void
-bare_gtk_window__on_scale_factor(GObject *object, GParamSpec *spec, gpointer data) {
-  BareWindow *self = (BareWindow *) object;
-
-  bare_gtk__emit(self->state, object, "scaleFactor", 0, NULL);
-}
-
-static void
-bare_gtk_window__on_hide(GtkWidget *widget, gpointer data) {
-  BareWindow *self = (BareWindow *) widget;
-
-  bare_gtk__emit(self->state, widget, "hide", 0, NULL);
-}
+static const bare_gtk_signal_t bare_gtk_window_signals[] = {
+  {bare_gtk_window_event_close_request, "close-request", G_CALLBACK(bare_gtk_window__on_close_request)},
+};
 
 static js_value_t *
 bare_gtk_window_init(js_env_t *env, js_callback_info_t *info) {
@@ -76,17 +31,144 @@ bare_gtk_window_init(js_env_t *env, js_callback_info_t *info) {
   err = js_get_callback_info(env, info, NULL, NULL, NULL, (void **) &state);
   assert(err == 0);
 
-  BareWindow *window = bare_window_new();
-
-  window->state = state;
-
-  if (&bare_gtk_app && bare_gtk_app) gtk_application_add_window(bare_gtk_app, GTK_WINDOW(window));
-
   js_value_t *result;
-  err = js_create_uint32(env, bare_gobject_tag(state->registry, window), &result);
+  err = js_create_uint32(env, bare_gobject_tag(state->registry, gtk_window_new()), &result);
   assert(err == 0);
 
   return result;
+}
+
+static bool
+bare_gtk_window__is_toplevel(GListModel *toplevels, GtkWindow *window) {
+  bool toplevel = false;
+
+  for (guint i = 0, n = g_list_model_get_n_items(toplevels); i < n && !toplevel; i++) {
+    gpointer item = g_list_model_get_item(toplevels, i);
+
+    toplevel = item == window;
+
+    g_object_unref(item);
+  }
+
+  return toplevel;
+}
+
+// GTK 4 lets go of a window when it is destroyed by taking it off the list of
+// toplevels. It only disposes of the window once the last reference to it is
+// gone, which the wrapper holds, so leaving the list is what releases it. What
+// GTK does on `destroy`, such as destroying the dialogs that go with the
+// window, waits for the window to be disposed of, so that is done here, as it
+// would be in C.
+static void
+bare_gtk_window__on_toplevels_changed(GListModel *toplevels, guint position, guint removed, guint added, gpointer data) {
+  bare_gtk_state_t *state = data;
+
+  if (removed == 0) return;
+
+  g_autoptr(GPtrArray) destroyed = g_ptr_array_new_with_free_func(g_object_unref);
+
+  GHashTableIter iter;
+  gpointer window;
+  gpointer wrapper;
+
+  g_hash_table_iter_init(&iter, state->windows);
+
+  while (g_hash_table_iter_next(&iter, &window, &wrapper)) {
+    if (bare_gtk_window__is_toplevel(toplevels, window)) continue;
+
+    int err = js_delete_reference(state->env, wrapper);
+    assert(err == 0);
+
+    g_ptr_array_add(destroyed, g_object_ref(window));
+
+    g_hash_table_iter_remove(&iter);
+  }
+
+  // Disposing of a window can destroy others, which changes the list again.
+  for (guint i = 0; i < destroyed->len; i++) {
+    g_object_run_dispose(g_ptr_array_index(destroyed, i));
+  }
+}
+
+// GTK keeps a window until it is destroyed, so its wrapper is kept until then
+// too, and with it the listeners and answers of the window.
+static js_value_t *
+bare_gtk_window_retain(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 2;
+  js_value_t *argv[2];
+
+  bare_gtk_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 2);
+
+  GtkWindow *window;
+  err = bare_gobject_read_type(env, state->registry, argv[0], "window", GTK_TYPE_WINDOW, (gpointer *) &window);
+  if (err < 0) return NULL;
+
+  GListModel *toplevels = gtk_window_get_toplevels();
+
+  // A window that has been destroyed has left the list for good.
+  if (!bare_gtk_window__is_toplevel(toplevels, window)) return NULL;
+
+  if (state->toplevels_changed == 0) {
+    state->toplevels_changed = g_signal_connect(toplevels, "items-changed", G_CALLBACK(bare_gtk_window__on_toplevels_changed), state);
+  }
+
+  js_ref_t *wrapper;
+  err = js_create_reference(env, argv[1], 1, &wrapper);
+  assert(err == 0);
+
+  g_hash_table_insert(state->windows, window, wrapper);
+
+  return NULL;
+}
+
+static js_value_t *
+bare_gtk_window_destroy(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_gtk_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  GtkWindow *window;
+  err = bare_gobject_read_type(env, state->registry, argv[0], "window", GTK_TYPE_WINDOW, (gpointer *) &window);
+  if (err < 0) return NULL;
+
+  gtk_window_destroy(window);
+
+  return NULL;
+}
+
+static js_value_t *
+bare_gtk_window_close(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 1;
+  js_value_t *argv[1];
+
+  bare_gtk_state_t *state;
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
+  assert(err == 0);
+
+  assert(argc == 1);
+
+  GtkWindow *window;
+  err = bare_gobject_read_type(env, state->registry, argv[0], "window", GTK_TYPE_WINDOW, (gpointer *) &window);
+  if (err < 0) return NULL;
+
+  gtk_window_close(window);
+
+  return NULL;
 }
 
 static js_value_t *
@@ -103,7 +185,7 @@ bare_gtk_window_title(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkWindow *window;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "window", (gpointer *) &window);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "window", GTK_TYPE_WINDOW, (gpointer *) &window);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;
@@ -131,57 +213,46 @@ bare_gtk_window_title(js_env_t *env, js_callback_info_t *info) {
   return result;
 }
 
-static js_value_t *
-bare_gtk_window_default_size(js_env_t *env, js_callback_info_t *info) {
-  int err;
-
-  size_t argc = 3;
-  js_value_t *argv[3];
-
-  bare_gtk_state_t *state;
-  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
-  assert(err == 0);
-
-  assert(argc == 1 || argc == 3);
-
-  GtkWindow *window;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "window", (gpointer *) &window);
-  if (err < 0) return NULL;
-
-  js_value_t *result = NULL;
-
-  if (argc == 1) {
-    int width, height;
-    gtk_window_get_default_size(window, &width, &height);
-
-    err = js_create_array_with_length(env, 2, &result);
-    assert(err == 0);
-
-#define V(i, d) \
-  { \
-    js_value_t *val; \
-    err = js_create_int32(env, d, &val); \
+#define V(name, property, key) \
+  static js_value_t * \
+  name(js_env_t *env, js_callback_info_t *info) { \
+    int err; \
+\
+    size_t argc = 2; \
+    js_value_t *argv[2]; \
+\
+    bare_gtk_state_t *state; \
+    err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state); \
     assert(err == 0); \
-    err = js_set_element(env, result, i, val); \
-    assert(err == 0); \
+\
+    assert(argc == 1 || argc == 2); \
+\
+    GtkWindow *window; \
+    err = bare_gobject_read_type(env, state->registry, argv[0], "window", GTK_TYPE_WINDOW, (gpointer *) &window); \
+    if (err < 0) return NULL; \
+\
+    js_value_t *result = NULL; \
+\
+    if (argc == 1) { \
+      int value; \
+      g_object_get(window, property, &value, NULL); \
+\
+      err = js_create_int32(env, value, &result); \
+      assert(err == 0); \
+    } else { \
+      int32_t value; \
+      err = bare_gtk__read_int32(env, argv[1], key, &value); \
+      if (err < 0) return NULL; \
+\
+      g_object_set(window, property, (int) value, NULL); \
+    } \
+\
+    return result; \
   }
-    V(0, width)
-    V(1, height)
+
+V(bare_gtk_window_default_width, "default-width", "defaultWidth")
+V(bare_gtk_window_default_height, "default-height", "defaultHeight")
 #undef V
-  } else {
-    int32_t width;
-    err = bare_gtk__read_int32(env, argv[1], "width", &width);
-    if (err < 0) return NULL;
-
-    int32_t height;
-    err = bare_gtk__read_int32(env, argv[2], "height", &height);
-    if (err < 0) return NULL;
-
-    gtk_window_set_default_size(window, width, height);
-  }
-
-  return result;
-}
 
 static js_value_t *
 bare_gtk_window_child(js_env_t *env, js_callback_info_t *info) {
@@ -197,7 +268,7 @@ bare_gtk_window_child(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkWindow *window;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "window", (gpointer *) &window);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "window", GTK_TYPE_WINDOW, (gpointer *) &window);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;
@@ -212,7 +283,7 @@ bare_gtk_window_child(js_env_t *env, js_callback_info_t *info) {
     GtkWidget *child = NULL;
 
     if (!is) {
-      err = bare_gobject_read_tag(env, state->registry, argv[1], "child", (gpointer *) &child);
+      err = bare_gobject_read_type(env, state->registry, argv[1], "child", GTK_TYPE_WIDGET, (gpointer *) &child);
       if (err < 0) return NULL;
     }
 
@@ -220,72 +291,6 @@ bare_gtk_window_child(js_env_t *env, js_callback_info_t *info) {
   }
 
   return result;
-}
-
-static js_value_t *
-bare_gtk_window_event_mask(js_env_t *env, js_callback_info_t *info) {
-  int err;
-
-  size_t argc = 2;
-  js_value_t *argv[2];
-
-  bare_gtk_state_t *state;
-  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
-  assert(err == 0);
-
-  assert(argc == 1 || argc == 2);
-
-  BareWindow *window;
-  err = bare_gobject_read_type(env, state->registry, argv[0], "window", bare_window_get_type(), (gpointer *) &window);
-  if (err < 0) return NULL;
-
-  if (argc == 1) {
-    js_value_t *result;
-    err = js_create_uint32(env, window->events, &result);
-    assert(err == 0);
-
-    return result;
-  }
-
-  uint32_t events;
-  err = bare_gtk__read_uint32(env, argv[1], "events", &events);
-  if (err < 0) return NULL;
-
-  uint32_t changed = window->events ^ events;
-
-  if (changed & bare_gtk_window_event_close_request) {
-    if (events & bare_gtk_window_event_close_request) {
-      window->on_close_request = g_signal_connect(window, "close-request", G_CALLBACK(bare_gtk_window__on_close_request), state);
-    } else {
-      g_signal_handler_disconnect(window, window->on_close_request);
-
-      window->on_close_request = 0;
-    }
-  }
-
-  if (changed & bare_gtk_window_event_scale_factor) {
-    if (events & bare_gtk_window_event_scale_factor) {
-      window->on_scale_factor = g_signal_connect(window, "notify::scale-factor", G_CALLBACK(bare_gtk_window__on_scale_factor), state);
-    } else {
-      g_signal_handler_disconnect(window, window->on_scale_factor);
-
-      window->on_scale_factor = 0;
-    }
-  }
-
-  if (changed & bare_gtk_window_event_hide) {
-    if (events & bare_gtk_window_event_hide) {
-      window->on_hide = g_signal_connect(window, "hide", G_CALLBACK(bare_gtk_window__on_hide), state);
-    } else {
-      g_signal_handler_disconnect(window, window->on_hide);
-
-      window->on_hide = 0;
-    }
-  }
-
-  window->events = events;
-
-  return NULL;
 }
 
 #endif // BARE_GTK_WINDOW_H

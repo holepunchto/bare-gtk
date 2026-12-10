@@ -17,30 +17,24 @@ enum {
 
 static void
 bare_gtk_event_controller_motion__on_motion(GtkEventControllerMotion *motion, double x, double y, gpointer data) {
-  bare_gtk_state_t *state = data;
-
-  if ((bare_gtk__observed(state, motion) & bare_gtk_event_controller_motion_event_motion) == 0) return;
-
-  bare_gtk__emit(state, motion, "motion", 2, (const double[]) {x, y});
+  bare_gtk__emit(data, motion, "motion", 2, (const double[]) {x, y});
 }
 
 static void
 bare_gtk_event_controller_motion__on_enter(GtkEventControllerMotion *motion, double x, double y, gpointer data) {
-  bare_gtk_state_t *state = data;
-
-  if ((bare_gtk__observed(state, motion) & bare_gtk_event_controller_motion_event_enter) == 0) return;
-
-  bare_gtk__emit(state, motion, "enter", 2, (const double[]) {x, y});
+  bare_gtk__emit(data, motion, "enter", 2, (const double[]) {x, y});
 }
 
 static void
 bare_gtk_event_controller_motion__on_leave(GtkEventControllerMotion *motion, gpointer data) {
-  bare_gtk_state_t *state = data;
-
-  if ((bare_gtk__observed(state, motion) & bare_gtk_event_controller_motion_event_leave) == 0) return;
-
-  bare_gtk__emit(state, motion, "leave", 0, NULL);
+  bare_gtk__emit(data, motion, "leave", 0, NULL);
 }
+
+static const bare_gtk_signal_t bare_gtk_event_controller_motion_signals[] = {
+  {bare_gtk_event_controller_motion_event_motion, "motion", G_CALLBACK(bare_gtk_event_controller_motion__on_motion)},
+  {bare_gtk_event_controller_motion_event_enter, "enter", G_CALLBACK(bare_gtk_event_controller_motion__on_enter)},
+  {bare_gtk_event_controller_motion_event_leave, "leave", G_CALLBACK(bare_gtk_event_controller_motion__on_leave)},
+};
 
 static js_value_t *
 bare_gtk_event_controller_motion_init(js_env_t *env, js_callback_info_t *info) {
@@ -52,13 +46,11 @@ bare_gtk_event_controller_motion_init(js_env_t *env, js_callback_info_t *info) {
 
   GtkEventController *motion = gtk_event_controller_motion_new();
 
-  g_signal_connect(motion, "motion", G_CALLBACK(bare_gtk_event_controller_motion__on_motion), state);
-  g_signal_connect(motion, "enter", G_CALLBACK(bare_gtk_event_controller_motion__on_enter), state);
-  g_signal_connect(motion, "leave", G_CALLBACK(bare_gtk_event_controller_motion__on_leave), state);
-
   js_value_t *result;
   err = js_create_uint32(env, bare_gobject_tag(state->registry, motion), &result);
   assert(err == 0);
+
+  g_object_unref(motion);
 
   return result;
 }

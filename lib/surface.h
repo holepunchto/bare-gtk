@@ -27,7 +27,7 @@
     assert(argc == 1); \
 \
     GdkSurface *surface; \
-    err = bare_gobject_read_tag(env, state->registry, argv[0], "surface", (gpointer *) &surface); \
+    err = bare_gobject_read_type(env, state->registry, argv[0], "surface", GDK_TYPE_SURFACE, (gpointer *) &surface); \
     if (err < 0) return NULL; \
 \
     js_value_t *result; \
@@ -56,14 +56,14 @@ bare_gtk_surface_display(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkSurface *surface;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "surface", (gpointer *) &surface);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "surface", GDK_TYPE_SURFACE, (gpointer *) &surface);
   if (err < 0) return NULL;
 
   return bare_gtk__create_tag(env, state, gdk_surface_get_display(surface));
 }
 
 static js_value_t *
-bare_gtk_surface_xid(js_env_t *env, js_callback_info_t *info) {
+bare_gtk_surface_get_xid(js_env_t *env, js_callback_info_t *info) {
   int err;
 
   size_t argc = 1;
@@ -76,7 +76,7 @@ bare_gtk_surface_xid(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkSurface *surface;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "surface", (gpointer *) &surface);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "surface", GDK_TYPE_SURFACE, (gpointer *) &surface);
   if (err < 0) return NULL;
 
   js_value_t *result;

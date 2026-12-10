@@ -2,13 +2,14 @@ const { Display } = require('bare-x11')
 const xtest = require('bare-x11-xtest')
 const { Window } = require('..')
 
-// A window cannot be closed, so the tests share one and swap its child.
+// The tests share one window and swap its child.
 let window = null
 
 function shared() {
   if (window === null) {
     window = new Window()
-    window.defaultSize = [400, 300]
+    window.defaultWidth = 400
+    window.defaultHeight = 300
     window.visible = true
   }
 
@@ -38,9 +39,41 @@ exports.frame = function frame() {
 }
 
 exports.place = function place(parent, child, frame) {
-  child.insertBefore(parent)
+  child.insertBefore(parent, null)
 
   parent.layoutManager.getLayoutChild(child).frame = frame
+}
+
+// Collects what is reported as an uncaught exception until the test ends.
+exports.uncaught = function uncaught(t) {
+  const errors = []
+
+  const onuncaught = (err) => errors.push(err)
+
+  Bare.on('uncaughtException', onuncaught)
+
+  t.teardown(() => Bare.off('uncaughtException', onuncaught))
+
+  return errors
+}
+
+// Nothing can ask for a garbage collection, so this allocates until the target
+// of `ref` is collected, and throws if it is not. A target made before an
+// object is no younger, so a collection that takes it takes that object too.
+// The allocations live through a few collections, as only a full collection
+// reaches objects that have.
+exports.collect = async function collect(ref) {
+  let garbage = []
+
+  for (let rounds = 0; ref.deref() !== undefined; rounds++) {
+    if (rounds === 500) throw new Error('The target was not collected')
+
+    garbage.push(new Array(1e6).fill(0))
+
+    if (garbage.length > 16) garbage = []
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
 }
 
 // GTK reports event coordinates as single precision floats.
@@ -64,18 +97,14 @@ function afterAnimationFrame(widget) {
   })
 }
 
-// A frame clock is only reached weakly, so a handler of one that is still
-// updating is kept here.
-const updating = new Set()
-
 // Calls `ontick` in the update phase of every frame of `widget`, which comes
 // before it is laid out and drawn, until it returns true.
 function tick(widget, ontick) {
-  const clock = widget.frameClock
+  const clock = widget.getFrameClock()
 
   if (clock === null) throw new Error('The widget has not been realized, so it has no frame clock')
 
-  updating.add(onupdate)
+  let ticking = true
 
   clock.on('update', onupdate).beginUpdating()
 
@@ -86,7 +115,11 @@ function tick(widget, ontick) {
   }
 
   function stop() {
-    if (updating.delete(onupdate)) clock.off('update', onupdate).endUpdating()
+    if (!ticking) return
+
+    ticking = false
+
+    clock.off('update', onupdate).endUpdating()
   }
 }
 
@@ -157,7 +190,7 @@ exports.Pointer = class Pointer {
   // A widget stops getting frames once its window is hidden, so the run goes on
   // when it is.
   _frame(widget) {
-    const window = widget.native
+    const window = widget.getNative()
 
     if (window === null || !window.visible) return Promise.resolve()
 
@@ -188,7 +221,7 @@ exports.Pointer = class Pointer {
   _covered(widget, x, y) {
     const point = this._point(widget, x, y)
     const root = this._display.defaultRootWindow
-    const window = this._toplevel(widget.native.surface.xid)
+    const window = this._toplevel(widget.getNative().getSurface().getXid())
 
     const { child } = this._display.translateCoordinates(root, root, point.x, point.y)
 
@@ -220,22 +253,22 @@ exports.Pointer = class Pointer {
     xtest.fakeMotionEvent(this._display, xtest.CURRENT_SCREEN, point.x, point.y)
   }
 
-  _point(widget, x = widget.width / 2, y = widget.height / 2) {
-    const native = widget.native
-    const surface = native.surface
-    const xid = surface === null ? null : surface.xid
+  _point(widget, x = widget.getWidth() / 2, y = widget.getHeight() / 2) {
+    const native = widget.getNative()
+    const surface = native.getSurface()
+    const xid = surface === null ? null : surface.getXid()
 
     if (xid === null) throw new Error('Simulated input needs GDK to run on X11')
 
-    const [left, top] = widget.computePoint(native, x, y)
-    const [dx, dy] = native.surfaceTransform
+    const point = widget.computePoint(native, x, y)
+    const transform = native.getSurfaceTransform()
     const scale = surface.scaleFactor
 
     return this._display.translateCoordinates(
       xid,
       this._display.defaultRootWindow,
-      Math.round((left + dx) * scale),
-      Math.round((top + dy) * scale)
+      Math.round((point.x + transform.x) * scale),
+      Math.round((point.y + transform.y) * scale)
     )
   }
 }

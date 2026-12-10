@@ -7,6 +7,7 @@
 #include <gtk/gtk.h>
 
 #include "bridging.h"
+#include "layout-child.h"
 
 // Gives each child an exact frame. The stock layout managers size a child from
 // what it prefers, and a size request only sets a minimum.
@@ -89,7 +90,24 @@ bare_frame_layout_allocate(GtkLayoutManager *manager, GtkWidget *widget, int wid
     self->height = height;
 
     if (self->state && self->events & bare_gtk_frame_layout_event_resize) {
+      g_object_ref(self);
+
       bare_gtk__emit(self->state, self, "resize", 2, (const double[]) {width, height});
+
+      bool replaced = gtk_layout_manager_get_widget(manager) != widget;
+
+      g_object_unref(self);
+
+      // A listener may give the widget another layout manager. GTK drops the
+      // resize that queues while the widget is being allocated, so the new
+      // manager lays out the widget in this pass.
+      if (replaced) {
+        GtkLayoutManager *current = gtk_widget_get_layout_manager(widget);
+
+        if (current) gtk_layout_manager_allocate(current, widget, width, height, baseline);
+
+        return;
+      }
     }
   }
 
@@ -143,6 +161,8 @@ bare_gtk_frame_layout_init(js_env_t *env, js_callback_info_t *info) {
   js_value_t *result;
   err = js_create_uint32(env, bare_gobject_tag(state->registry, layout), &result);
   assert(err == 0);
+
+  g_object_unref(layout);
 
   return result;
 }
@@ -200,22 +220,12 @@ bare_gtk_frame_layout_child_frame(js_env_t *env, js_callback_info_t *info) {
   if (argc == 1) {
     graphene_rect_t *frame = &layout_child->frame;
 
-    err = js_create_array_with_length(env, 4, &result);
-    assert(err == 0);
-
-#define V(i, d) \
-  { \
-    js_value_t *val; \
-    err = js_create_double(env, d, &val); \
-    assert(err == 0); \
-    err = js_set_element(env, result, i, val); \
-    assert(err == 0); \
-  }
-    V(0, frame->origin.x)
-    V(1, frame->origin.y)
-    V(2, frame->size.width)
-    V(3, frame->size.height)
-#undef V
+    result = bare_gtk__create_numbers(
+      env,
+      4,
+      (const char *[]) {"x", "y", "width", "height"},
+      (const double[]) {frame->origin.x, frame->origin.y, frame->size.width, frame->size.height}
+    );
   } else {
     double frame[4];
 
@@ -232,7 +242,7 @@ bare_gtk_frame_layout_child_frame(js_env_t *env, js_callback_info_t *info) {
 
     layout_child->frame = GRAPHENE_RECT_INIT((float) frame[0], (float) frame[1], (float) frame[2], (float) frame[3]);
 
-    gtk_layout_manager_layout_changed(gtk_layout_child_get_layout_manager(GTK_LAYOUT_CHILD(layout_child)));
+    bare_gtk_layout_child__layout_changed(GTK_LAYOUT_CHILD(layout_child));
   }
 
   return result;
@@ -251,11 +261,39 @@ bare_gtk_frame_layout_child_transform(js_env_t *env, js_callback_info_t *info) {
   err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
 
-  assert(argc == 2);
+  assert(argc == 1 || argc == 2);
 
   BareFrameLayoutChild *layout_child;
   err = bare_gobject_read_type(env, state->registry, argv[0], "layoutChild", BARE_TYPE_FRAME_LAYOUT_CHILD, (gpointer *) &layout_child);
   if (err < 0) return NULL;
+
+  if (argc == 1) {
+    js_value_t *result;
+
+    if (!layout_child->transformed) {
+      err = js_get_null(env, &result);
+      assert(err == 0);
+
+      return result;
+    }
+
+    float components[16];
+    graphene_matrix_to_float(&layout_child->transform, components);
+
+    err = js_create_array_with_length(env, 16, &result);
+    assert(err == 0);
+
+    for (uint32_t i = 0; i < 16; i++) {
+      js_value_t *component;
+      err = js_create_double(env, components[i], &component);
+      assert(err == 0);
+
+      err = js_set_element(env, result, i, component);
+      assert(err == 0);
+    }
+
+    return result;
+  }
 
   js_value_type_t type;
   err = js_typeof(env, argv[1], &type);
@@ -264,12 +302,30 @@ bare_gtk_frame_layout_child_transform(js_env_t *env, js_callback_info_t *info) {
   if (type == js_null) {
     layout_child->transformed = false;
   } else {
+    bool is;
+    err = js_is_array(env, argv[1], &is);
+    assert(err == 0);
+
+    uint32_t len = 0;
+
+    if (is) {
+      err = js_get_array_length(env, argv[1], &len);
+      assert(err == 0);
+    }
+
+    if (len != 16) {
+      err = js_throw_type_error(env, NULL, "Expected 'transform' to be an array of 16 numbers");
+      assert(err == 0);
+
+      return NULL;
+    }
+
     float components[16];
 
     for (uint32_t i = 0; i < 16; i++) {
       js_value_t *element;
       err = js_get_element(env, argv[1], i, &element);
-      assert(err == 0);
+      if (err < 0) return NULL;
 
       double component;
       err = bare_gtk__read_double(env, element, "transform", &component);
@@ -283,7 +339,7 @@ bare_gtk_frame_layout_child_transform(js_env_t *env, js_callback_info_t *info) {
     layout_child->transformed = true;
   }
 
-  gtk_layout_manager_layout_changed(gtk_layout_child_get_layout_manager(GTK_LAYOUT_CHILD(layout_child)));
+  bare_gtk_layout_child__layout_changed(GTK_LAYOUT_CHILD(layout_child));
 
   return NULL;
 }

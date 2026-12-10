@@ -29,7 +29,7 @@ bare_gtk_cursor_new_from_name(js_env_t *env, js_callback_info_t *info) {
   if (err < 0) return NULL;
 
   GdkCursor *fallback;
-  err = bare_gtk__read_tag_or_null(env, state->registry, argv[1], "fallback", (gpointer *) &fallback);
+  err = bare_gtk__read_type_or_null(env, state->registry, argv[1], "fallback", GDK_TYPE_CURSOR, (gpointer *) &fallback);
   if (err < 0) {
     g_free(name);
 
@@ -71,19 +71,26 @@ bare_gtk_cursor_new_from_texture(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 4);
 
   GdkTexture *texture;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "texture", (gpointer *) &texture);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "texture", GDK_TYPE_TEXTURE, (gpointer *) &texture);
   if (err < 0) return NULL;
 
   int32_t hotspot_x;
-  err = bare_gtk__read_int32(env, argv[1], "hotspot_x", &hotspot_x);
+  err = bare_gtk__read_int32(env, argv[1], "hotspotX", &hotspot_x);
   if (err < 0) return NULL;
 
   int32_t hotspot_y;
-  err = bare_gtk__read_int32(env, argv[2], "hotspot_y", &hotspot_y);
+  err = bare_gtk__read_int32(env, argv[2], "hotspotY", &hotspot_y);
   if (err < 0) return NULL;
 
+  if (hotspot_x < 0 || hotspot_x >= gdk_texture_get_width(texture) || hotspot_y < 0 || hotspot_y >= gdk_texture_get_height(texture)) {
+    err = js_throw_range_error(env, NULL, "Expected the hotspot to be within the texture");
+    assert(err == 0);
+
+    return NULL;
+  }
+
   GdkCursor *fallback;
-  err = bare_gtk__read_tag_or_null(env, state->registry, argv[3], "fallback", (gpointer *) &fallback);
+  err = bare_gtk__read_type_or_null(env, state->registry, argv[3], "fallback", GDK_TYPE_CURSOR, (gpointer *) &fallback);
   if (err < 0) return NULL;
 
   GdkCursor *cursor = gdk_cursor_new_from_texture(texture, hotspot_x, hotspot_y, fallback);
@@ -111,7 +118,7 @@ bare_gtk_cursor_name(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkCursor *cursor;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "cursor", (gpointer *) &cursor);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "cursor", GDK_TYPE_CURSOR, (gpointer *) &cursor);
   if (err < 0) return NULL;
 
   const char *name = gdk_cursor_get_name(cursor);
@@ -143,7 +150,7 @@ bare_gtk_cursor_fallback(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkCursor *cursor;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "cursor", (gpointer *) &cursor);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "cursor", GDK_TYPE_CURSOR, (gpointer *) &cursor);
   if (err < 0) return NULL;
 
   return bare_gtk__create_tag(env, state, gdk_cursor_get_fallback(cursor));
@@ -163,7 +170,7 @@ bare_gtk_cursor_texture(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkCursor *cursor;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "cursor", (gpointer *) &cursor);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "cursor", GDK_TYPE_CURSOR, (gpointer *) &cursor);
   if (err < 0) return NULL;
 
   return bare_gtk__create_tag(env, state, gdk_cursor_get_texture(cursor));
@@ -183,7 +190,7 @@ bare_gtk_cursor_hotspot_x(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkCursor *cursor;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "cursor", (gpointer *) &cursor);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "cursor", GDK_TYPE_CURSOR, (gpointer *) &cursor);
   if (err < 0) return NULL;
 
   js_value_t *result;
@@ -207,7 +214,7 @@ bare_gtk_cursor_hotspot_y(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkCursor *cursor;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "cursor", (gpointer *) &cursor);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "cursor", GDK_TYPE_CURSOR, (gpointer *) &cursor);
   if (err < 0) return NULL;
 
   js_value_t *result;

@@ -22,7 +22,7 @@ bare_gtk_device_source(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkDevice *device;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "device", (gpointer *) &device);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "device", GDK_TYPE_DEVICE, (gpointer *) &device);
   if (err < 0) return NULL;
 
   js_value_t *result;

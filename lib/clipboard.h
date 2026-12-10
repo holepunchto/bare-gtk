@@ -8,10 +8,9 @@
 
 #include "bridging.h"
 
-// GDK reads a clipboard through a callback, so the caller passes one in.
 typedef struct {
   bare_gtk_state_t *state;
-  js_ref_t *callback;
+  js_deferred_t *deferred;
 } bare_gtk_clipboard_read_t;
 
 static void
@@ -22,57 +21,39 @@ bare_gtk_clipboard__on_read_text(GObject *source, GAsyncResult *result, gpointer
 
   js_env_t *env = read->state->env;
 
-  js_handle_scope_t *scope;
-  err = js_open_handle_scope(env, &scope);
-  assert(err == 0);
-
-  js_value_t *callback;
-  err = js_get_reference_value(env, read->callback, &callback);
-  assert(err == 0);
-
   GError *error = NULL;
 
   char *text = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(source), result, &error);
 
-  js_value_t *argv[2];
+  js_handle_scope_t *scope;
+  err = js_open_handle_scope(env, &scope);
+  assert(err == 0);
 
-  if (error == NULL) {
-    err = js_get_null(env, &argv[0]);
-    assert(err == 0);
-
-    if (text == NULL) {
-      err = js_get_null(env, &argv[1]);
-    } else {
-      err = js_create_string_utf8(env, (const utf8_t *) text, (size_t) -1, &argv[1]);
-    }
-
-    assert(err == 0);
-  } else {
-    err = js_create_string_utf8(env, (const utf8_t *) error->message, (size_t) -1, &argv[0]);
-    assert(err == 0);
-
-    err = js_get_null(env, &argv[1]);
+  if (error) {
+    err = js_reject_deferred(env, read->deferred, bare_gtk__create_error(env, error));
     assert(err == 0);
 
     g_error_free(error);
+  } else {
+    js_value_t *value;
+
+    if (text == NULL) {
+      err = js_get_null(env, &value);
+    } else {
+      err = js_create_string_utf8(env, (const utf8_t *) text, (size_t) -1, &value);
+    }
+
+    assert(err == 0);
+
+    err = js_resolve_deferred(env, read->deferred, value);
+    assert(err == 0);
   }
-
-  g_free(text);
-
-  js_value_t *receiver;
-  err = js_get_null(env, &receiver);
-  assert(err == 0);
-
-  err = js_call_function(env, receiver, callback, 2, argv, NULL);
-  (void) err;
-
-  err = js_delete_reference(env, read->callback);
-  assert(err == 0);
 
   err = js_close_handle_scope(env, scope);
   assert(err == 0);
 
-  free(read);
+  g_free(text);
+  g_free(read);
 }
 
 static js_value_t *
@@ -89,19 +70,24 @@ bare_gtk_clipboard_read_text_async(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 2);
 
   GdkClipboard *clipboard;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "clipboard", (gpointer *) &clipboard);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "clipboard", GDK_TYPE_CLIPBOARD, (gpointer *) &clipboard);
   if (err < 0) return NULL;
 
-  bare_gtk_clipboard_read_t *read = malloc(sizeof(bare_gtk_clipboard_read_t));
+  GCancellable *cancellable;
+  err = bare_gtk__read_type_or_null(env, state->registry, argv[1], "cancellable", G_TYPE_CANCELLABLE, (gpointer *) &cancellable);
+  if (err < 0) return NULL;
+
+  bare_gtk_clipboard_read_t *read = g_new(bare_gtk_clipboard_read_t, 1);
 
   read->state = state;
 
-  err = js_create_reference(env, argv[1], 1, &read->callback);
+  js_value_t *promise;
+  err = js_create_promise(env, &read->deferred, &promise);
   assert(err == 0);
 
-  gdk_clipboard_read_text_async(clipboard, NULL, bare_gtk_clipboard__on_read_text, read);
+  gdk_clipboard_read_text_async(clipboard, cancellable, bare_gtk_clipboard__on_read_text, read);
 
-  return NULL;
+  return promise;
 }
 
 static js_value_t *
@@ -118,7 +104,7 @@ bare_gtk_clipboard_set_text(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 2);
 
   GdkClipboard *clipboard;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "clipboard", (gpointer *) &clipboard);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "clipboard", GDK_TYPE_CLIPBOARD, (gpointer *) &clipboard);
   if (err < 0) return NULL;
 
   char *text;
@@ -127,13 +113,11 @@ bare_gtk_clipboard_set_text(js_env_t *env, js_callback_info_t *info) {
 
   gdk_clipboard_set_text(clipboard, text);
 
-  free(text);
+  g_free(text);
 
   return NULL;
 }
 
-// A `GdkContentFormats` is not a `GObject`, so it crosses as the list of mime
-// types it holds.
 static js_value_t *
 bare_gtk_clipboard_formats(js_env_t *env, js_callback_info_t *info) {
   int err;
@@ -148,27 +132,12 @@ bare_gtk_clipboard_formats(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1);
 
   GdkClipboard *clipboard;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "clipboard", (gpointer *) &clipboard);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "clipboard", GDK_TYPE_CLIPBOARD, (gpointer *) &clipboard);
   if (err < 0) return NULL;
 
-  GdkContentFormats *formats = gdk_clipboard_get_formats(clipboard);
-
-  gsize len = 0;
-
-  const char *const *mime_types = gdk_content_formats_get_mime_types(formats, &len);
-
   js_value_t *result;
-  err = js_create_array_with_length(env, len, &result);
+  err = js_create_uint32(env, bare_gobject_tag_boxed(state->registry, GDK_TYPE_CONTENT_FORMATS, gdk_clipboard_get_formats(clipboard)), &result);
   assert(err == 0);
-
-  for (gsize i = 0; i < len; i++) {
-    js_value_t *value;
-    err = js_create_string_utf8(env, (const utf8_t *) mime_types[i], (size_t) -1, &value);
-    assert(err == 0);
-
-    err = js_set_element(env, result, i, value);
-    assert(err == 0);
-  }
 
   return result;
 }

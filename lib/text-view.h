@@ -9,55 +9,6 @@
 
 #include "bridging.h"
 
-enum {
-  bare_gtk_text_view_event_has_focus = 1 << 0,
-  bare_gtk_text_view_event_is_focus = 1 << 1,
-};
-
-typedef struct {
-  GtkTextView handle;
-
-  bare_gtk_state_t *state;
-
-  uint32_t events;
-
-  gulong on_has_focus;
-  gulong on_is_focus;
-} BareTextView;
-
-typedef struct {
-  GtkTextViewClass parent;
-} BareTextViewClass;
-
-G_DEFINE_TYPE(BareTextView, bare_text_view, GTK_TYPE_TEXT_VIEW)
-
-static void
-bare_text_view_init(BareTextView *self) {}
-
-static void
-bare_text_view_class_init(BareTextViewClass *class) {}
-
-BareTextView *
-bare_text_view_new(void) {
-  return g_object_new(bare_text_view_get_type(), NULL);
-}
-
-static void
-bare_gtk_text_view__on_has_focus(GObject *object, GParamSpec *spec, gpointer data) {
-  BareTextView *self = (BareTextView *) object;
-
-  bare_gtk__emit(self->state, object, "hasFocus", 1, (const double[]) {gtk_widget_has_focus(GTK_WIDGET(object)) ? 1 : 0});
-}
-
-// Whether this is the focus widget of its window, which is not the same as
-// having the keyboard.
-static void
-bare_gtk_text_view__on_is_focus(GObject *object, GParamSpec *spec, gpointer data) {
-  BareTextView *self = (BareTextView *) object;
-
-  bare_gtk__emit(self->state, object, "isFocus", 1, (const double[]) {gtk_widget_is_focus(GTK_WIDGET(object)) ? 1 : 0});
-}
-
 static js_value_t *
 bare_gtk_text_view_init(js_env_t *env, js_callback_info_t *info) {
   int err;
@@ -66,19 +17,15 @@ bare_gtk_text_view_init(js_env_t *env, js_callback_info_t *info) {
   err = js_get_callback_info(env, info, NULL, NULL, NULL, (void **) &state);
   assert(err == 0);
 
-  BareTextView *view = bare_text_view_new();
-
-  view->state = state;
-
   js_value_t *result;
-  err = js_create_uint32(env, bare_gobject_tag(state->registry, view), &result);
+  err = js_create_uint32(env, bare_gobject_tag(state->registry, gtk_text_view_new()), &result);
   assert(err == 0);
 
   return result;
 }
 
 static js_value_t *
-bare_gtk_text_view_event_mask(js_env_t *env, js_callback_info_t *info) {
+bare_gtk_text_view_buffer(js_env_t *env, js_callback_info_t *info) {
   int err;
 
   size_t argc = 2;
@@ -88,54 +35,21 @@ bare_gtk_text_view_event_mask(js_env_t *env, js_callback_info_t *info) {
   err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
 
-  assert(argc == 2);
-
-  BareTextView *view;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "textView", (gpointer *) &view);
-  if (err < 0) return NULL;
-
-  uint32_t events;
-  err = bare_gtk__read_uint32(env, argv[1], "events", &events);
-  if (err < 0) return NULL;
-
-  uint32_t changed = view->events ^ events;
-
-  view->events = events;
-
-#define V(bit, field, signal, callback) \
-  if ((changed & (bit)) != 0) { \
-    if ((events & (bit)) != 0) { \
-      view->field = g_signal_connect(view, signal, G_CALLBACK(callback), state); \
-    } else { \
-      g_signal_handler_disconnect(view, view->field); \
-    } \
-  }
-
-  V(bare_gtk_text_view_event_has_focus, on_has_focus, "notify::has-focus", bare_gtk_text_view__on_has_focus)
-  V(bare_gtk_text_view_event_is_focus, on_is_focus, "notify::is-focus", bare_gtk_text_view__on_is_focus)
-#undef V
-
-  return NULL;
-}
-
-static js_value_t *
-bare_gtk_text_view_buffer(js_env_t *env, js_callback_info_t *info) {
-  int err;
-
-  size_t argc = 1;
-  js_value_t *argv[1];
-
-  bare_gtk_state_t *state;
-  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
-  assert(err == 0);
-
-  assert(argc == 1);
+  assert(argc == 1 || argc == 2);
 
   GtkTextView *view;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "textView", (gpointer *) &view);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "textView", GTK_TYPE_TEXT_VIEW, (gpointer *) &view);
   if (err < 0) return NULL;
 
-  return bare_gtk__create_tag(env, state, gtk_text_view_get_buffer(view));
+  if (argc == 1) return bare_gtk__create_tag(env, state, gtk_text_view_get_buffer(view));
+
+  GtkTextBuffer *buffer;
+  err = bare_gtk__read_type_or_null(env, state->registry, argv[1], "buffer", GTK_TYPE_TEXT_BUFFER, (gpointer *) &buffer);
+  if (err < 0) return NULL;
+
+  gtk_text_view_set_buffer(view, buffer);
+
+  return NULL;
 }
 
 static js_value_t *
@@ -152,7 +66,7 @@ bare_gtk_text_view_editable(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkTextView *view;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "textView", (gpointer *) &view);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "textView", GTK_TYPE_TEXT_VIEW, (gpointer *) &view);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;
@@ -186,7 +100,7 @@ bare_gtk_text_view_editable(js_env_t *env, js_callback_info_t *info) {
     assert(argc == 1 || argc == 2); \
 \
     GtkTextView *view; \
-    err = bare_gobject_read_tag(env, state->registry, argv[0], "textView", (gpointer *) &view); \
+    err = bare_gobject_read_type(env, state->registry, argv[0], "textView", GTK_TYPE_TEXT_VIEW, (gpointer *) &view); \
     if (err < 0) return NULL; \
 \
     js_value_t *result = NULL; \
@@ -210,7 +124,6 @@ BARE_GTK_TEXT_VIEW_ENUM(input_purpose, gtk_text_view_get_input_purpose, gtk_text
 BARE_GTK_TEXT_VIEW_ENUM(input_hints, gtk_text_view_get_input_hints, gtk_text_view_set_input_hints, GtkInputHints)
 #undef BARE_GTK_TEXT_VIEW_ENUM
 
-
 static js_value_t *
 bare_gtk_text_view_justification(js_env_t *env, js_callback_info_t *info) {
   int err;
@@ -225,7 +138,7 @@ bare_gtk_text_view_justification(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkTextView *text_view;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "textView", (gpointer *) &text_view);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "textView", GTK_TYPE_TEXT_VIEW, (gpointer *) &text_view);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;

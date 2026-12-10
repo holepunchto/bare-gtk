@@ -1,43 +1,54 @@
 import GTKWidget = require('./widget')
 import GDKSurface = require('./surface')
 
-/** A top level window, as a `GtkWindow`. */
-interface GTKWindow extends GTKWidget<GTKWindow.Events> {
+/**
+ * A top level window, as a `GtkWindow`. GTK keeps a window until it is destroyed, and so does its
+ * wrapper, with its listeners and answers.
+ */
+interface GTKWindow<M extends Record<keyof M, unknown[]> = GTKWidget.Events> extends GTKWidget<M> {
   /** The surface the window draws on, or `null` before it is shown. */
-  readonly surface: GDKSurface | null
+  getSurface(): GDKSurface | null
 
   /**
-   * Where the window is drawn within its surface, as `gtk_native_get_surface_transform()`. Client
-   * side decorations, such as a shadow, take up the rest.
+   * Where the window is drawn within its surface. Client side decorations, such as a shadow, take
+   * up the rest.
    */
-  readonly surfaceTransform: [x: number, y: number]
+  getSurfaceTransform(): { x: number; y: number }
+
+  /** The widget that has the focus in the window, or `null` to take the focus away. */
+  focusWidget: GTKWidget | null
+
+  /**
+   * The answer to `close-request`, `true` to keep the window open. `null` leaves the signal
+   * unconnected, so the window closes. An answer that throws or returns a value that is not a
+   * boolean is reported as an uncaught exception, and the window closes.
+   */
+  closeRequest: (() => boolean) | null
+
+  /** Ask the window to close, as the user would. `closeRequest` is asked first. */
+  close(): this
+
+  /** Destroy the window. */
+  destroy(): this
 
   title: string | null
 
-  /** The size the window opens at, as `[width, height]`. */
-  get defaultSize(): [width: number, height: number]
-  set defaultSize(size: [width: number, height: number])
+  /** The width the window opens at. */
+  defaultWidth: number
+
+  /** The height the window opens at. */
+  defaultHeight: number
 
   /** The one widget the window holds, or `null`. */
   child: GTKWidget | null
 }
 
-declare class GTKWindow {
-  /** Create a hidden window. Set `visible` to show it. */
+declare class GTKWindow<M extends Record<keyof M, unknown[]> = GTKWidget.Events> {
+  /**
+   * Create a hidden window. Set `visible` to show it, and add it to the application with
+   * `addWindow()`.
+   */
   constructor()
-}
-
-declare namespace GTKWindow {
-  export interface Events {
-    /** The user asked to close the window. */
-    closeRequest: []
-
-    /** `scaleFactor` changed, for example because the window moved to another monitor. */
-    scaleFactor: []
-
-    /** The window was hidden, such as by setting `visible`. */
-    hide: []
-  }
 }
 
 export = GTKWindow

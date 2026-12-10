@@ -10,9 +10,9 @@ declare class GTKSwitch {
 }
 
 declare namespace GTKSwitch {
-  export interface Events {
+  export interface Events extends GTKWidget.Events {
     /** `active` changed, whether the user or the program changed it. */
-    active: []
+    'notify::active': []
   }
 }
 

@@ -14,6 +14,12 @@ interface GTKApplication extends GObject {
 
   /** Undo one `hold()`. */
   release(): this
+
+  /** Add a window, which keeps the application running until it is removed or destroyed. */
+  addWindow(window: GTKWindow): this
+
+  /** Remove a window added with `addWindow()`. */
+  removeWindow(window: GTKWindow): this
 }
 
 declare class GTKApplication {

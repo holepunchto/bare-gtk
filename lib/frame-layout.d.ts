@@ -7,7 +7,7 @@ import GTKWidget = require('./widget')
  * what it prefers. Set a frame through the `BareFrameLayoutChild` of each child.
  */
 interface BareFrameLayout extends GTKLayoutManager<BareFrameLayout.Events> {
-  getLayoutChild(widget: GTKWidget): BareFrameLayoutChild | null
+  getLayoutChild(widget: GTKWidget): BareFrameLayoutChild
 }
 
 declare class BareFrameLayout {

@@ -13,11 +13,22 @@ static js_value_t *
 bare_gtk_label_init(js_env_t *env, js_callback_info_t *info) {
   int err;
 
+  size_t argc = 1;
+  js_value_t *argv[1];
+
   bare_gtk_state_t *state;
-  err = js_get_callback_info(env, info, NULL, NULL, NULL, (void **) &state);
+  err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &state);
   assert(err == 0);
 
-  GtkWidget *label = gtk_label_new(NULL);
+  assert(argc == 1);
+
+  char *str;
+  err = bare_gtk__read_string_or_null(env, argv[0], "str", &str);
+  if (err < 0) return NULL;
+
+  GtkWidget *label = gtk_label_new(str);
+
+  g_free(str);
 
   js_value_t *result;
   err = js_create_uint32(env, bare_gobject_tag(state->registry, label), &result);
@@ -27,7 +38,7 @@ bare_gtk_label_init(js_env_t *env, js_callback_info_t *info) {
 }
 
 static js_value_t *
-bare_gtk_label_text(js_env_t *env, js_callback_info_t *info) {
+bare_gtk_label_label(js_env_t *env, js_callback_info_t *info) {
   int err;
 
   size_t argc = 2;
@@ -40,22 +51,22 @@ bare_gtk_label_text(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkLabel *label;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "label", (gpointer *) &label);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "label", GTK_TYPE_LABEL, (gpointer *) &label);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;
 
   if (argc == 1) {
-    const char *text = gtk_label_get_text(label);
+    const char *text = gtk_label_get_label(label);
 
     err = js_create_string_utf8(env, (const utf8_t *) text, (size_t) -1, &result);
     assert(err == 0);
   } else {
     char *text;
-    err = bare_gtk__read_string(env, argv[1], "text", &text);
+    err = bare_gtk__read_string(env, argv[1], "label", &text);
     if (err < 0) return NULL;
 
-    gtk_label_set_text(label, text);
+    gtk_label_set_label(label, text);
 
     g_free(text);
   }
@@ -77,7 +88,7 @@ bare_gtk_label_wrap(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkLabel *label;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "label", (gpointer *) &label);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "label", GTK_TYPE_LABEL, (gpointer *) &label);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;
@@ -110,7 +121,7 @@ bare_gtk_label_wrap_mode(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkLabel *label;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "label", (gpointer *) &label);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "label", GTK_TYPE_LABEL, (gpointer *) &label);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;
@@ -144,7 +155,7 @@ bare_gtk_label_wrap_mode(js_env_t *env, js_callback_info_t *info) {
     assert(argc == 1 || argc == 2); \
 \
     GtkLabel *label; \
-    err = bare_gobject_read_tag(env, state->registry, argv[0], "label", (gpointer *) &label); \
+    err = bare_gobject_read_type(env, state->registry, argv[0], "label", GTK_TYPE_LABEL, (gpointer *) &label); \
     if (err < 0) return NULL; \
 \
     js_value_t *result = NULL; \
@@ -181,7 +192,7 @@ bare_gtk_label_justify(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 1 || argc == 2);
 
   GtkLabel *label;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "label", (gpointer *) &label);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "label", GTK_TYPE_LABEL, (gpointer *) &label);
   if (err < 0) return NULL;
 
   js_value_t *result = NULL;
@@ -214,7 +225,7 @@ bare_gtk_label_set_markup(js_env_t *env, js_callback_info_t *info) {
   assert(argc == 2);
 
   GtkLabel *label;
-  err = bare_gobject_read_tag(env, state->registry, argv[0], "label", (gpointer *) &label);
+  err = bare_gobject_read_type(env, state->registry, argv[0], "label", GTK_TYPE_LABEL, (gpointer *) &label);
   if (err < 0) return NULL;
 
   char *markup;
@@ -243,7 +254,7 @@ bare_gtk_label_set_markup(js_env_t *env, js_callback_info_t *info) {
     assert(argc == 1 || argc == 2); \
 \
     GtkLabel *label; \
-    err = bare_gobject_read_tag(env, state->registry, argv[0], "label", (gpointer *) &label); \
+    err = bare_gobject_read_type(env, state->registry, argv[0], "label", GTK_TYPE_LABEL, (gpointer *) &label); \
     if (err < 0) return NULL; \
 \
     js_value_t *result = NULL; \
